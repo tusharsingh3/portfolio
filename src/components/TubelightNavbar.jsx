@@ -55,7 +55,7 @@ export default function TubelightNavbar({ theme, onToggleTheme, onOpenCmd }) {
               TS
             </span>
             <span className="hidden sm:inline text-sm font-semibold tracking-tight">
-              tusharsinghdev.com
+              tushar-singh.com
             </span>
           </button>
 
