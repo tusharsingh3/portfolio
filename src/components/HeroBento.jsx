@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import { PROFILE, STATS } from "../data/profile";
+import InteractiveMesh from "./InteractiveMesh";
 
 function formatIST() {
   return new Date().toLocaleTimeString("en-IN", {
@@ -10,7 +11,7 @@ function formatIST() {
   });
 }
 
-export default function HeroBento() {
+export default function HeroBento({ theme }) {
   const [clock, setClock] = useState(formatIST);
   const [imgSrc, setImgSrc] = useState(PROFILE.photo);
   const heroRef = useRef(null);
@@ -39,13 +40,16 @@ export default function HeroBento() {
       onMouseMove={handleMove}
       className="relative pt-24 pb-12 px-4 sm:px-6 overflow-hidden"
     >
+      {/* Interactive Canvas Mesh */}
+      <InteractiveMesh theme={theme} />
+
       {/* Subtle ambient glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(560px circle at var(--mx, 50%) var(--my, 18%), hsl(var(--accent) / 0.11), transparent 62%)",
+            "radial-gradient(560px circle at var(--mx, 50%) var(--my, 18%), hsl(var(--accent) / 0.12), transparent 62%)",
         }}
       />
 

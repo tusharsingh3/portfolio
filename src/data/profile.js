@@ -1,6 +1,7 @@
 export const PROFILE = {
   name: "Tushar Singh",
   title: "Full-Stack Developer",
+  email: "ts1644941@gmail.com",
   location: "Ghaziabad, UP, India",
   timeZone: "UTC+5:30",
   availability: "Focused on product work and long-term engineering builds",

@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
 import TubelightNavbar from "./components/TubelightNavbar";
 import HeroBento from "./components/HeroBento";
+import TechMarquee from "./components/TechMarquee";
 import ArchitectureMap from "./components/ArchitectureMap";
 import ProjectGallery from "./components/ProjectGallery";
+import LivePlayground from "./components/LivePlayground";
 import StackMatrix from "./components/StackMatrix";
 import RadialTimeline from "./components/RadialTimeline";
 import ContactForm from "./components/ContactForm";
@@ -47,7 +49,8 @@ export default function App() {
       />
 
       <main>
-        <HeroBento />
+        <HeroBento theme={theme} />
+        <TechMarquee />
         <ArchitectureMap activeLayer={activeLayer} onSelectLayer={setActiveLayer} />
         <ProjectGallery
           activeLayer={activeLayer}
@@ -55,6 +58,7 @@ export default function App() {
           selectedProject={selectedProject}
           onSelectProject={setSelectedProject}
         />
+        <LivePlayground />
         <StackMatrix />
         <RadialTimeline />
         <ContactForm />
