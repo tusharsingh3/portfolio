@@ -5,34 +5,54 @@ export const PROFILE = {
   timeZone: "UTC+5:30",
   availability: "Focused on product work and long-term engineering builds",
   summary:
-    "I build product-focused web apps, browser extensions, and internal tooling with React, Node.js, MSSQL, and MongoDB.",
+    "I build product-focused web apps, browser extensions, and internal tooling with React, Node.js, .NET, MSSQL, and MongoDB.",
   photo: "/tushar-portrait.webp",
   photoFallback: "/tushar-portrait.png",
   links: {
     github: "https://github.com/tusharsingh3",
     npm: "https://www.npmjs.com/~tushar89",
-    npmSettings: "https://www.npmjs.com/settings/tushar89/packages",
     chromeExtension:
       "https://chromewebstore.google.com/detail/ai-usage-tracker/pkklbaifhmpmcecpfofhpbgldlnpfknm?utm_source=item-share-cb",
     coolr: "https://www.coolr.ai/",
     volza: "https://www.volza.com/",
     virinchhi: "https://www.virinchhiarchitects.com/",
   },
-  featuredTech: [
-    "React.js",
-    "Node.js",
-    "MSSQL",
-    "MongoDB",
-    "Chrome MV3",
-    "Open Source",
+  pillars: [
+    "Backend & Data",
+    "Frontend & UI",
+    "Chrome MV3 & OSS",
   ],
 };
 
 export const STATS = [
-  { n: 5, suf: "+", label: "Years experience", scrollTo: "work" },
-  { n: 7, suf: "", label: "Featured projects", scrollTo: "work" },
-  { n: 3, suf: "", label: "npm packages", scrollTo: "project-4" },
-  { n: 1, suf: "", label: "Chrome extension", scrollTo: "project-3" },
+  { value: "6+", label: "Years experience" },
+  { value: "7", label: "Featured projects" },
+  { value: "3", label: "npm packages" },
+  { value: "1", label: "Chrome extension" },
+];
+
+export const ARCHITECTURE_LAYERS = [
+  {
+    id: "client",
+    code: "01",
+    name: "Client & Browser",
+    subtitle: "Web apps & MV3 extensions",
+    tech: ["React.js", "TypeScript", "Vite", "Tailwind CSS", "Chrome MV3", "Canvas API"],
+  },
+  {
+    id: "api",
+    code: "02",
+    name: "APIs & Tooling",
+    subtitle: "Services, logging & CRUD",
+    tech: ["Node.js", ".NET", "Fastify", "Express.js", "REST APIs", "OpenTelemetry"],
+  },
+  {
+    id: "data",
+    code: "03",
+    name: "Data & Search",
+    subtitle: "Analytics & persistence",
+    tech: ["MSSQL", "StarRocks", "PostgreSQL", "MongoDB", "Elasticsearch", "IndexedDB"],
+  },
 ];
 
 export const PROJECTS = [
@@ -41,153 +61,198 @@ export const PROJECTS = [
     n: "01",
     title: "CoolR",
     cat: "AI SaaS Platform",
+    group: "product",
     year: "2026",
-    desc:
-      "AI-powered SaaS that turns cooler and freezer images into commercial insight. Improves availability, reduces wasted visits, and helps F&B teams act faster across global retail portfolios.",
-    stack: ["React.js", "Node.js", "Starrocks", ".NET"],
-    color: "from-purple-500/10 to-violet-500/5",
-    accent: "text-purple-400",
+    featured: true,
+    layers: ["client", "api", "data"],
+    desc: "AI-powered SaaS that turns cooler and freezer images into commercial insight. Improves availability, reduces wasted visits, and helps F&B teams act faster across global retail portfolios.",
+    stack: ["React.js", "Node.js", "StarRocks", ".NET"],
     link: PROFILE.links.coolr,
-    customers: "Deployed across 40+ markets",
+    note: "Deployed across 40+ markets",
+    dot: "#a855f7",
   },
   {
     id: 2,
     n: "02",
     title: "Volza",
     cat: "Trade Intelligence",
+    group: "product",
     year: "2025",
-    desc:
-      "Global export-import trade intelligence platform with supplier discovery, shipment data, and market insights for businesses working with large-scale trade flows.",
-    stack: ["React.js", "Node.js", "MSSQL", "Elastic Search"],
-    color: "from-blue-500/10 to-sky-500/5",
-    accent: "text-blue-400",
+    featured: true,
+    layers: ["client", "api", "data"],
+    desc: "Global export-import trade intelligence platform with supplier discovery, shipment data, and market insights for businesses working with large-scale trade flows.",
+    stack: ["React.js", "Node.js", "MSSQL", "Elasticsearch"],
     link: PROFILE.links.volza,
-    customers: "Trade data across 203 countries",
+    note: "Trade data across 203 countries",
+    dot: "#38bdf8",
   },
   {
     id: 3,
     n: "03",
     title: "AI Usage Tracker",
     cat: "Chrome Extension",
+    group: "extension",
     year: "2025",
-    desc:
-      "Chrome MV3 extension that tracks AI tool usage directly from the browser toolbar. Built for Claude, ChatGPT, and Gemini with session tracking and usage analytics.",
+    featured: false,
+    layers: ["client", "data"],
+    desc: "Chrome MV3 extension that tracks AI tool usage directly from the browser toolbar. Built for Claude, ChatGPT, and Gemini with session tracking and usage analytics.",
     stack: ["Chrome MV3", "JavaScript", "Canvas API", "IndexedDB"],
-    color: "from-pink-500/10 to-rose-500/5",
-    accent: "text-pink-400",
     link: PROFILE.links.chromeExtension,
-    customers: "Published on the Chrome Web Store",
+    note: "Published on the Chrome Web Store",
+    dot: "#fb7185",
   },
   {
     id: 4,
     n: "04",
-    title: "nexbase-ui",
+    title: "nexlogger",
     cat: "npm Package",
-    year: "2024",
-    desc:
-      "Zero-dependency React component library with accessible UI primitives and data-grid building blocks. Published under @tushar89 on npm.",
-    stack: ["React.js", "TypeScript", "npm", "Open Source"],
-    color: "from-green-500/10 to-emerald-500/5",
-    accent: "text-green-400",
+    group: "npm",
+    year: "2025",
+    featured: false,
+    layers: ["api"],
+    desc: "Zero-dep Node.js logger with library-safe silent mode, auto env-aware output, AsyncLocalStorage correlation, and OpenTelemetry injection.",
+    stack: ["Node.js", "TypeScript", "npm", "Open Source"],
+    link: "https://www.npmjs.com/package/nexlogger",
+    install: "npm i nexlogger",
+    snippet: `import { createLogger } from "nexlogger";
 
-    link: PROFILE.links.npmSettings,
-    customers: "Open source package on npm",
+const log = createLogger({ service: "api" });
+log.info({ route: "/reports" }, "query complete");`,
+    note: "Open source package on npm",
+    dot: "#f59e0b",
   },
   {
     id: 5,
     n: "05",
-    title: "nexbase",
+    title: "nexbase-ui",
     cat: "npm Package",
+    group: "npm",
     year: "2024",
-    desc:
-      "Declarative CRUD framework for Fastify and Postgres. Designed to spin up a full-featured REST API quickly while keeping the developer experience simple.",
-    stack: ["Node.js", "Fastify", "PostgreSQL", "npm"],
-    color: "from-yellow-500/10 to-amber-500/5",
-    accent: "text-yellow-400",
+    featured: false,
+    layers: ["client"],
+    desc: "Zero-dependency React component library with accessible UI primitives and data-grid building blocks. Published under @tushar89 on npm.",
+    stack: ["React.js", "TypeScript", "npm", "Open Source"],
+    link: "https://www.npmjs.com/package/nexbase-ui",
+    install: "npm i nexbase-ui",
+    snippet: `import { DataGrid } from "nexbase-ui";
 
-    link: PROFILE.links.npmSettings,
-    customers: "Open source package on npm",
+<DataGrid rows={items} columns={columns} />`,
+    note: "Open source package on npm",
+    dot: "#34d399",
   },
   {
     id: 6,
     n: "06",
-    title: "nexlogger",
+    title: "nexbase",
     cat: "npm Package",
-    year: "2025",
-    desc:
-      "Zero-dep Node.js logger with library-safe silent mode, auto env-aware output, AsyncLocalStorage correlation, and OpenTelemetry injection.",
-    stack: ["Node.js", "TypeScript", "npm", "Open Source"],
-    color: "from-purple-500/10 to-violet-500/5",
-    accent: "text-purple-400",
+    group: "npm",
+    year: "2024",
+    featured: false,
+    layers: ["api", "data"],
+    desc: "Declarative CRUD framework for Fastify and Postgres. Designed to spin up a full-featured REST API quickly while keeping the developer experience simple.",
+    stack: ["Node.js", "Fastify", "PostgreSQL", "npm"],
+    link: "https://www.npmjs.com/package/nexbase",
+    install: "npm i nexbase",
+    snippet: `import Fastify from "fastify";
+import nexbase from "nexbase";
 
-    link: PROFILE.links.npmSettings,
-    customers: "Open source package on npm",
+app.register(nexbase, { tables: ["orders"] });`,
+    note: "Open source package on npm",
+    dot: "#facc15",
   },
   {
     id: 7,
     n: "07",
     title: "Virinchhi Architects",
     cat: "Business Website",
+    group: "client",
     year: "2026",
-    desc:
-      "Client website for an architecture firm, built with a custom brand theme and project showcase. Live in production.",
+    featured: false,
+    layers: ["client"],
+    desc: "Client website for an architecture firm, built with a custom brand theme and project showcase. Live in production.",
     stack: ["React.js", "TypeScript", "Vite", "Tailwind CSS"],
-    color: "from-orange-500/10 to-red-500/5",
-    accent: "text-orange-400",
     link: PROFILE.links.virinchhi,
-    customers: "Live client website",
+    note: "Live client website",
+    dot: "#fb923c",
   },
 ];
 
-export const SKILLS = [
-  { label: "React.js", pct: 92, note: "Primary" },
-  { label: "Node.js", pct: 90, note: "Core" },
-  { label: "TypeScript", pct: 84, note: "Strong" },
-  { label: "MSSQL", pct: 86, note: "Daily" },
-  { label: "PostgreSQL", pct: 80, note: "Used" },
-  { label: "MongoDB", pct: 82, note: "Regular" },
-  { label: "Chrome MV3", pct: 84, note: "Active" },
-  { label: "Express.js", pct: 80, note: "Used" },
-  { label: "Fastify", pct: 78, note: "Open source" },
-  { label: ".NET", pct: 76, note: "Used" },
-  { label: "REST APIs", pct: 88, note: "Strong" },
-];
-
-export const STACK_ROWS = [
-  [
-    { name: "React.js", icon: "⚛️" },
-    { name: "Node.js", icon: "🟢" },
-    { name: "MSSQL", icon: "🗄️" },
-    { name: "MongoDB", icon: "🍃" },
-    { name: "Chrome MV3", icon: "🔵" },
-    { name: "JavaScript", icon: "🟨" },
-    { name: "TypeScript", icon: "🔷" },
-    { name: "Express.js", icon: "⚡" },
-  ],
-  [
-    { name: "Fastify", icon: "🚀" },
-    { name: "PostgreSQL", icon: "🐘" },
-    { name: ".NET", icon: "🧩" },
-    { name: "REST APIs", icon: "🌐" },
-    { name: "Git", icon: "🔀" },
-    { name: "Vite", icon: "💡" },
-    { name: "Tailwind CSS", icon: "💨" },
-    { name: "Framer Motion", icon: "✨" },
-    { name: "AI Tooling", icon: "🤖" },
-  ],
-];
-
-export const HIGHLIGHTS = [
+export const STACK_GROUPS = [
   {
+    label: "Frontend",
+    items: ["React.js", "TypeScript", "JavaScript", "Vite", "Tailwind CSS", "Framer Motion"],
+  },
+  {
+    label: "Backend",
+    items: ["Node.js", ".NET", "Fastify", "Express.js", "REST APIs", "OpenTelemetry"],
+  },
+  {
+    label: "Data & Search",
+    items: ["MSSQL", "StarRocks", "PostgreSQL", "MongoDB", "Elasticsearch", "IndexedDB"],
+  },
+  {
+    label: "Browser & Tooling",
+    items: ["Chrome MV3", "Canvas API", "Git", "npm Publishing", "AI Tooling"],
+  },
+];
+
+export const PRINCIPLES = [
+  {
+    num: "01",
+    title: "Performance-First Data",
+    text: "Sargable SQL, measured benchmarks, and careful indexing before throwing hardware at slow reports.",
+  },
+  {
+    num: "02",
+    title: "Zero-Dep Pragmatism",
+    text: "Prefer platform APIs and small reusable packages (nexlogger, nexbase-ui) over heavy dependency trees.",
+  },
+  {
+    num: "03",
+    title: "End-to-End Ownership",
+    text: "Comfortable shipping across schema, API, React UI, browser extension, and production deployment.",
+  },
+];
+
+export const TIMELINE = [
+  {
+    period: "Currently",
     title: "CoolR",
-    subtitle: "AI-powered retail intelligence",
-    text:
-      "Building software that turns cooler and freezer images into commercial insight for global F&B teams.",
+    org: "AI SaaS Platform",
+    desc: "Working on CoolR, an AI-powered retail intelligence platform that turns cooler and freezer images into commercial insight.",
+    tags: ["React.js", "Node.js", ".NET", "StarRocks", "MSSQL"],
+    link: PROFILE.links.coolr,
   },
   {
+    period: "July 2026",
+    title: "Virinchhi Architects",
+    org: "Business Website",
+    desc: "Shipped a client website for an architecture firm with a custom brand theme and project showcase, live in production.",
+    tags: ["React.js", "TypeScript", "Vite", "Tailwind CSS"],
+    link: PROFILE.links.virinchhi,
+  },
+  {
+    period: "May 2026",
     title: "npm packages",
-    subtitle: "@tushar89",
-    text:
-      "Maintaining open-source packages like nexbase-ui, nexbase, and nexlogger under my npm profile.",
+    org: "@tushar89",
+    desc: "Published and refined open-source packages nexbase-ui, nexbase, and nexlogger under my npm profile.",
+    tags: ["React.js", "TypeScript", "Node.js", "Open Source"],
+    link: PROFILE.links.npm,
+  },
+  {
+    period: "2025",
+    title: "AI Usage Tracker",
+    org: "Chrome Extension",
+    desc: "Shipped the AI Usage Tracker Chrome MV3 extension for tracking Claude, ChatGPT, and Gemini usage from the toolbar.",
+    tags: ["Chrome MV3", "JavaScript", "Canvas API", "IndexedDB"],
+    link: PROFILE.links.chromeExtension,
+  },
+  {
+    period: "2020 – 2023",
+    title: "Volza",
+    org: "Trade Intelligence",
+    desc: "Built global export-import trade data and analytics experiences across large-scale shipment datasets.",
+    tags: ["React.js", "Node.js", "MSSQL", "Elasticsearch", "REST APIs"],
+    link: PROFILE.links.volza,
   },
 ];

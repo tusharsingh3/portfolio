@@ -4,80 +4,56 @@
 
 @layer base {
   :root {
-    --background: 0 0% 98%;
-    --foreground: 240 10% 4%;
-    --card: 0 0% 96%;
-    --card-foreground: 240 10% 4%;
-    --muted: 240 5% 90%;
-    --muted-foreground: 240 4% 46%;
-    --border: 240 6% 90%;
-    --accent: 271 81% 56%;
+    --background: 40 20% 97%;
+    --foreground: 240 10% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 8%;
+    --muted: 38 14% 92%;
+    --muted-foreground: 240 5% 38%;
+    --border: 240 6% 88%;
+    --accent: 32 95% 44%;
     --accent-foreground: 0 0% 100%;
+    --grid-dot: rgba(15, 23, 42, 0.075);
   }
 
   .dark {
-    --background: 224 14% 5%;
-    --foreground: 220 14% 96%;
-    --card: 224 14% 8%;
-    --card-foreground: 220 14% 96%;
-    --muted: 224 14% 12%;
-    --muted-foreground: 220 9% 46%;
-    --border: 224 14% 14%;
-    --accent: 271 81% 66%;
-    --accent-foreground: 0 0% 100%;
+    --background: 240 10% 4%;
+    --foreground: 240 5% 96%;
+    --card: 240 8% 8%;
+    --card-foreground: 240 5% 96%;
+    --muted: 240 7% 13%;
+    --muted-foreground: 240 5% 62%;
+    --border: 240 6% 16%;
+    --accent: 38 92% 52%;
+    --accent-foreground: 240 10% 6%;
+    --grid-dot: rgba(255, 255, 255, 0.06);
   }
 
   * {
     @apply border-border;
     box-sizing: border-box;
-    margin: 0;
-    padding: 0;
   }
 
   html {
     scroll-behavior: smooth;
+    background-color: hsl(var(--background));
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 24px 24px;
     font-feature-settings: "rlig" 1, "calt" 1;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    a, button, [role="button"] {
-      cursor: var(--cursor-pointer, pointer) !important;
-    }
-    input, textarea, select {
-      cursor: text !important;
-    }
-  }
-
-  @media (hover: none), (pointer: coarse) {
-    html,
-    body,
-    * {
-      cursor: auto !important;
-    }
-  }
-
-  @media (min-width: 768px) {
-    main {
-      scroll-snap-type: y proximity;
-      scroll-padding-top: 7rem;
-    }
-
-    main > * {
-      scroll-snap-align: start;
-      scroll-snap-stop: always;
-    }
+    overflow-x: hidden;
   }
 
   ::selection {
-    @apply bg-accent/30 text-foreground;
+    @apply bg-accent/25 text-foreground;
   }
 
   ::-webkit-scrollbar {
-    width: 3px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
@@ -90,24 +66,32 @@
 }
 
 @layer utilities {
-  .type-header {
-    @apply font-serif font-normal leading-tight tracking-[-0.05em] text-foreground;
+  .font-mono-tech {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
-  .type-text {
-    @apply text-sm leading-relaxed text-muted-foreground;
+  .surface-card {
+    @apply rounded-2xl border border-border bg-card/85 backdrop-blur-md;
   }
 
-  .type-link {
-    @apply text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground;
-  }
-
-  .type-meta {
-    @apply text-[10px] uppercase tracking-[0.16em] text-muted-foreground/60;
+  .section-eyebrow {
+    @apply font-mono-tech text-xs uppercase tracking-[0.18em] text-accent;
   }
 
   .text-balance {
     text-wrap: balance;
   }
+}
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

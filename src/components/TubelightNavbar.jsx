@@ -1,158 +1,92 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Home, Briefcase, User, Code2, Mail } from "lucide-react";
+import { Sun, Moon, Search } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const NAV_ITEMS = [
-  { label: "Home", icon: Home, href: "home" },
-  { label: "Work", icon: Briefcase, href: "work" },
-  { label: "About", icon: User, href: "about" },
-  { label: "Skills", icon: Code2, href: "skills" },
-  { label: "Contact", icon: Mail, href: "contact" },
+  { label: "Work", href: "work" },
+  { label: "Architecture", href: "architecture" },
+  { label: "Stack", href: "stack" },
+  { label: "Experience", href: "experience" },
+  { label: "Contact", href: "contact" },
 ];
 
-export default function TubelightNavbar({ theme, onToggleTheme }) {
-  const [active, setActive] = useState("home");
+export default function TubelightNavbar({ theme, onToggleTheme, onOpenCmd }) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const h = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", h);
-    return () => window.removeEventListener("scroll", h);
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            setActive(e.target.id);
-          }
-        });
-      },
-      { threshold: 0.3, rootMargin: "-60px 0px -40% 0px" }
-    );
-
-    const observed = new Set();
-    let mutationObserver = null;
-
-    const checkAndObserve = () => {
-      NAV_ITEMS.forEach((item) => {
-        const el = document.getElementById(item.href);
-        if (el && !observed.has(el)) {
-          observer.observe(el);
-          observed.add(el);
-        }
-      });
-
-      if (observed.size === NAV_ITEMS.length && mutationObserver) {
-        mutationObserver.disconnect();
-      }
-    };
-
-    // Initial check (handles static components)
-    checkAndObserve();
-
-    if (observed.size < NAV_ITEMS.length) {
-      mutationObserver = new MutationObserver(() => {
-        checkAndObserve();
-      });
-      mutationObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
-    }
-
-    return () => {
-      observer.disconnect();
-      if (mutationObserver) {
-        mutationObserver.disconnect();
-      }
-    };
-  }, []);
-
-  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const scrollTo = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
-    <header className={cn(
-      "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-      scrolled ? "py-2" : "py-4"
-    )}>
-      <div className={cn(
-        "mx-auto flex items-center justify-between px-6 transition-all duration-300",
-        scrolled
-          ? "max-w-3xl rounded-2xl border border-border bg-background/80 backdrop-blur-xl shadow-lg px-5 py-2"
-          : "max-w-6xl"
-      )}>
-        {/* Logo */}
-        <button onClick={() => scrollTo("home")} className="group">
-          <span className="inline-flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold tracking-[0.2em] text-foreground transition-colors group-hover:border-accent/30 group-hover:text-accent">
-              TS
-            </span>
-            <span className="type-header text-lg">
-              Tushar
-            </span>
+    <header
+      className={cn(
+        "fixed top-0 left-0 right-0 z-40 px-4 transition-all duration-300",
+        scrolled ? "pt-3" : "pt-4"
+      )}
+    >
+      <div
+        className={cn(
+          "mx-auto flex items-center justify-between gap-3 rounded-full border border-border bg-background/80 backdrop-blur-xl px-4 h-12 transition-all duration-300",
+          scrolled ? "max-w-4xl shadow-lg" : "max-w-6xl"
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => scrollTo("home")}
+          className="flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-full"
+          aria-label="Back to top"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-accent-foreground font-mono-tech text-xs font-bold">
+            TS
+          </span>
+          <span className="hidden sm:inline text-sm font-semibold tracking-tight">
+            tusharsinghdev.com
           </span>
         </button>
 
-        {/* Tubelight Nav */}
-        <nav className="flex items-center gap-1">
-          {NAV_ITEMS.map(item => {
-            const Icon = item.icon;
-            const isActive = active === item.href;
-            return (
-              <button
-                key={item.href}
-                onClick={() => { setActive(item.href); scrollTo(item.href); }}
-                className={cn(
-                  "relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200",
-                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="tubelight"
-                    className="absolute inset-0 rounded-full border border-accent/40 bg-transparent"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                  />
-                )}
-                <Icon size={14} className="relative z-10" />
-                <span className="relative z-10 hidden sm:inline">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.href}
+              type="button"
+              onClick={() => scrollTo(item.href)}
+              className="px-3 py-1.5 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
+            >
+              {item.label}
+            </button>
+          ))}
         </nav>
 
-        {/* Right side */}
-        <div className="flex items-center gap-2">
-          {/* Theme toggle */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={onToggleTheme}
-            className="w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-accent/30 transition-all"
+            type="button"
+            onClick={onOpenCmd}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-muted/60 text-xs text-muted-foreground hover:text-foreground hover:border-accent/40 transition-colors font-mono-tech"
+            aria-label="Open command palette"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={theme}
-                initial={{ rotate: -90, opacity: 0, scale: 0.5 }}
-                animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
-                transition={{ duration: 0.2 }}
-                className="text-sm"
-              >
-                {theme === "dark" ? "☀️" : "🌙"}
-              </motion.span>
-            </AnimatePresence>
+            <Search size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="text-[10px] px-1 rounded bg-background/80 border border-border">⌘K</kbd>
           </button>
 
-          <motion.button
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={() => scrollTo("contact")}
-            className="hidden sm:flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent text-white text-sm font-semibold tracking-wide"
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-8 h-8 flex items-center justify-center rounded-full border border-border bg-muted/60 text-muted-foreground hover:text-foreground hover:border-accent/40 transition-colors"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           >
-            Hire me
-          </motion.button>
+            {theme === "dark" ? (
+              <Sun size={14} aria-hidden="true" />
+            ) : (
+              <Moon size={14} aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
     </header>
