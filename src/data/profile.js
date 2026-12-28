@@ -17,6 +17,7 @@ export const PROFILE = {
     coolr: "https://www.coolr.ai/",
     volza: "https://www.volza.com/",
     virinchhi: "https://www.virinchhiarchitects.com/",
+    daybrief: "https://daybrief.tushar-singh.com/?fields=science",
   },
   pillars: [
     "Backend & Data",
@@ -27,7 +28,7 @@ export const PROFILE = {
 
 export const STATS = [
   { value: "6+", label: "Years experience" },
-  { value: "7", label: "Featured projects" },
+  { value: "8", label: "Featured projects" },
   { value: "3", label: "npm packages" },
   { value: "1", label: "Chrome extension" },
 ];
@@ -176,6 +177,21 @@ app.register(nexbase, { tables: ["orders"] });`,
     note: "Live client website",
     dot: "#fb923c",
   },
+  {
+    id: 8,
+    n: "08",
+    title: "DayBrief",
+    cat: "News Aggregator",
+    group: "product",
+    year: "2026",
+    featured: false,
+    layers: ["client", "api"],
+    desc: "Rolling 24-hour multi-field news reader with AI-synthesized Today's Brief, TL;DR takeaways, priority tagging, story clustering, bookmarks, and custom RSS support across 17 fields.",
+    stack: ["React.js", "TypeScript", "Vite", "Gemini API", "Vercel"],
+    link: PROFILE.links.daybrief,
+    note: "Live · 50 sources across 17 fields",
+    dot: "#d97706",
+  },
 ];
 
 export const STACK_GROUPS = [
@@ -223,6 +239,14 @@ export const TIMELINE = [
     desc: "Working on CoolR, an AI-powered retail intelligence platform that turns cooler and freezer images into commercial insight.",
     tags: ["React.js", "Node.js", ".NET", "StarRocks", "MSSQL"],
     link: PROFILE.links.coolr,
+  },
+  {
+    period: "December 2026",
+    title: "DayBrief",
+    org: "Web App",
+    desc: "Built and launched a zero-login rolling 24-hour news reader with AI-synthesized field briefs, priority scoring, story clustering, and custom RSS feeds.",
+    tags: ["React.js", "TypeScript", "Vite", "Gemini API", "Vercel"],
+    link: PROFILE.links.daybrief,
   },
   {
     period: "July 2026",
