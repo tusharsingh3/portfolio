@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowUpRight, Copy, Check, Mail, Send } from "lucide-react";
 import { PROFILE } from "../data/profile";
 
-const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${PROFILE.email}`;
+const CONTACT_ENDPOINT = "/api/contact";
 
 export default function ContactForm() {
   const [form, setForm] = useState({ name: "", email: "", message: "", honey: "" });
@@ -32,8 +32,11 @@ export default function ContactForm() {
     setStatus("sending");
     setErrorMsg("");
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+
     try {
-      const res = await fetch(FORMSUBMIT_ENDPOINT, {
+      const res = await fetch(CONTACT_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -43,21 +46,27 @@ export default function ContactForm() {
           name: form.name.trim(),
           email: form.email.trim(),
           message: form.message.trim(),
-          _subject: `Portfolio enquiry from ${form.name.trim()}`,
-          _template: "table",
+          honey: form.honey,
         }),
+        signal: controller.signal,
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.success === "false") {
-        throw new Error(data.message || "Could not send message right now.");
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Could not send message right now.");
       }
 
       setStatus("sent");
       setForm({ name: "", email: "", message: "", honey: "" });
     } catch (err) {
       setStatus("error");
-      setErrorMsg(err?.message || "Delivery failed. Use the direct email link instead.");
+      if (err?.name === "AbortError") {
+        setErrorMsg("Request timed out. Please use the direct email link.");
+      } else {
+        setErrorMsg(err?.message || "Delivery failed. Use the direct email link instead.");
+      }
+    } finally {
+      clearTimeout(timer);
     }
   };
 
