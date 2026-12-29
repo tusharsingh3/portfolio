@@ -18,6 +18,7 @@ export const PROFILE = {
     volza: "https://www.volza.com/",
     virinchhi: "https://www.virinchhiarchitects.com/",
     daybrief: "https://daybrief.tushar-singh.com/?fields=science",
+    relaybox: "https://relaybox.tushar-singh.com",
   },
   pillars: [
     "Backend & Data",
@@ -28,7 +29,7 @@ export const PROFILE = {
 
 export const STATS = [
   { value: "6+", label: "Years experience" },
-  { value: "8", label: "Featured projects" },
+  { value: "9", label: "Featured projects" },
   { value: "3", label: "npm packages" },
   { value: "1", label: "Chrome extension" },
 ];
@@ -192,6 +193,21 @@ app.register(nexbase, { tables: ["orders"] });`,
     note: "Live · 50 sources across 17 fields",
     dot: "#d97706",
   },
+  {
+    id: 9,
+    n: "09",
+    title: "RelayBox",
+    cat: "SaaS Platform",
+    group: "product",
+    year: "2026",
+    featured: true,
+    layers: ["client", "api"],
+    desc: "Webhook reliability and replay platform for Stripe, Shopify, GitHub, Clerk, Linear, and Slack. Captures raw payloads durably in PostgreSQL, verifies HMAC signatures, retries with backoff, and replays failed/DLQ events in one click.",
+    stack: ["React.js", "TypeScript", "Fastify", "PostgreSQL", "Fly.io", "Vercel"],
+    link: PROFILE.links.relaybox,
+    note: "Live · US-East (Fly.io + Neon)",
+    dot: "#6366f1",
+  },
 ];
 
 export const STACK_GROUPS = [
@@ -239,6 +255,14 @@ export const TIMELINE = [
     desc: "Working on CoolR, an AI-powered retail intelligence platform that turns cooler and freezer images into commercial insight.",
     tags: ["React.js", "Node.js", ".NET", "StarRocks", "MSSQL"],
     link: PROFILE.links.coolr,
+  },
+  {
+    period: "December 2026",
+    title: "RelayBox",
+    org: "SaaS Platform",
+    desc: "Built and launched a webhook reliability and replay SaaS with HMAC verification, exponential backoff retries, DLQ management, SSE live feed, RBAC, API keys, and CLI tunneling.",
+    tags: ["React.js", "TypeScript", "Fastify", "PostgreSQL", "Fly.io", "Vercel"],
+    link: PROFILE.links.relaybox,
   },
   {
     period: "December 2026",
