@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowUpRight, X, Copy, Check } from "lucide-react";
+import { ArrowUpRight, X, Copy, Check, Link2 } from "lucide-react";
 import { PROJECTS } from "../data/profile";
 import { cn } from "../lib/utils";
 
@@ -15,6 +15,26 @@ const FILTERS = [
 export default function ProjectGallery({ activeLayer, onClearLayer, selectedProject, onSelectProject }) {
   const [group, setGroup] = useState("all");
   const [copied, setCopied] = useState(false);
+  const [sharedLink, setSharedLink] = useState(false);
+
+  useEffect(() => {
+    if (!selectedProject) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") onSelectProject(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedProject, onSelectProject]);
+
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setSharedLink(true);
+      setTimeout(() => setSharedLink(false), 1600);
+    } catch {
+      setSharedLink(false);
+    }
+  };
 
   const filtered = PROJECTS.filter((p) => {
     const matchGroup = group === "all" || p.group === group;
@@ -185,14 +205,25 @@ export default function ProjectGallery({ activeLayer, onClearLayer, selectedProj
                       {selectedProject.title}
                     </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onSelectProject(null)}
-                    className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
-                    aria-label="Close project details"
-                  >
-                    <X size={16} />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={copyShareLink}
+                      className="h-8 px-2.5 rounded-full border border-border inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                      title="Copy direct link to this project"
+                    >
+                      {sharedLink ? <Check size={13} className="text-emerald-500" /> : <Link2 size={13} />}
+                      {sharedLink ? "Copied" : "Share"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectProject(null)}
+                      className="w-8 h-8 rounded-full border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
+                      aria-label="Close project details"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-sm text-muted-foreground leading-relaxed">
