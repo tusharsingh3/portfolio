@@ -1,8 +1,44 @@
 /* global process */
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const RATE_MAX_REQUESTS = 5;
+const RATE_BUCKETS = new Map();
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  if (RATE_BUCKETS.size > 1000) {
+    for (const [k, entry] of RATE_BUCKETS.entries()) {
+      if (now >= entry.resetAt) RATE_BUCKETS.delete(k);
+    }
+  }
+  const existing = RATE_BUCKETS.get(ip);
+  if (!existing || now >= existing.resetAt) {
+    RATE_BUCKETS.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (existing.count >= RATE_MAX_REQUESTS) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)) };
+  }
+  existing.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const forwarded = req.headers?.["x-forwarded-for"];
+  const clientIp =
+    (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : null) ||
+    req.socket?.remoteAddress ||
+    "unknown";
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    res.setHeader("Retry-After", String(rate.retryAfterSec));
+    return res.status(429).json({
+      error: "Too many messages sent recently. Please try again in a few minutes.",
+    });
   }
 
   let body = req.body;

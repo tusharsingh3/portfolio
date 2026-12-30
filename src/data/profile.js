@@ -113,14 +113,15 @@ export const PROJECTS = [
     year: "2025",
     featured: false,
     layers: ["api"],
-    desc: "Zero-dep Node.js logger with library-safe silent mode, auto env-aware output, AsyncLocalStorage correlation, and OpenTelemetry injection.",
+    desc: "Zero-dep Node.js logger with library-safe silent mode, Fastify adapter, AsyncLocalStorage correlation, timers, extendable redaction, and OpenTelemetry injection.",
     stack: ["Node.js", "TypeScript", "npm", "Open Source"],
     link: "https://www.npmjs.com/package/nexlogger",
     install: "npm i nexlogger",
-    snippet: `import { createLogger } from "nexlogger";
+    snippet: `import { createLogger, toFastifyLogger } from "nexlogger";
 
-const log = createLogger({ service: "api" });
-log.info({ route: "/reports" }, "query complete");`,
+const log = createLogger({ name: "api", redact: { preset: "fast", extra: ["signingSecret"] } });
+const done = log.startTimer({ route: "/reports" });
+done.info("query complete");`,
     note: "Open source package on npm",
     dot: "#f59e0b",
   },
@@ -133,13 +134,13 @@ log.info({ route: "/reports" }, "query complete");`,
     year: "2024",
     featured: false,
     layers: ["client"],
-    desc: "Zero-dependency React component library with accessible UI primitives and data-grid building blocks. Published under @tushar89 on npm.",
+    desc: "Zero-dependency React component library with accessible primitives, responsive charts, layered Tailwind-friendly CSS, and a server-backed DataGrid with auto-metadata.",
     stack: ["React.js", "TypeScript", "npm", "Open Source"],
     link: "https://www.npmjs.com/package/nexbase-ui",
     install: "npm i nexbase-ui",
     snippet: `import { DataGrid } from "nexbase-ui";
 
-<DataGrid rows={items} columns={columns} />`,
+<DataGrid endpoint="/api/orders" credentials="include" flags={{ autoMeta: true, export: "csv,json" }} />`,
     note: "Open source package on npm",
     dot: "#34d399",
   },
@@ -152,14 +153,13 @@ log.info({ route: "/reports" }, "query complete");`,
     year: "2024",
     featured: false,
     layers: ["api", "data"],
-    desc: "Declarative CRUD framework for Fastify and Postgres. Designed to spin up a full-featured REST API quickly while keeping the developer experience simple.",
+    desc: "Declarative zero-dep CRUD framework for Fastify and Postgres with cursor/offset pagination, read-only joins, streaming CSV/JSON/XLSX exports, _meta introspection, and multi-tenancy.",
     stack: ["Node.js", "Fastify", "PostgreSQL", "npm"],
     link: "https://www.npmjs.com/package/nexbase",
     install: "npm i nexbase",
-    snippet: `import Fastify from "fastify";
-import nexbase from "nexbase";
+    snippet: `import { nexbase } from "nexbase";
 
-app.register(nexbase, { tables: ["orders"] });`,
+app.register(nexbase({ resource: "orders", table: "orders", pool, columns, flags: { meta: true, export: "csv,json" } }), { prefix: "/api" });`,
     note: "Open source package on npm",
     dot: "#facc15",
   },
