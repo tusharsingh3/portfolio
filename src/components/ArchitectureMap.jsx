@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 
 export default function ArchitectureMap({ activeLayer, onSelectLayer }) {
   return (
-    <section id="architecture" className="py-14 px-4 sm:px-6">
+    <section id="architecture" className="py-14 px-4 sm:px-6 scroll-mt-20">
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>

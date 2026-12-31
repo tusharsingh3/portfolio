@@ -6,9 +6,9 @@ export const PROFILE = {
   timeZone: "UTC+5:30",
   availability: "Focused on product work and long-term engineering builds",
   summary:
-    "I build product-focused web apps, browser extensions, and internal tooling with React, Node.js, .NET, MSSQL, and MongoDB.",
+    "I build product-focused web apps, browser extensions, and internal tooling with React, Node.js, .NET, MSSQL, and PostgreSQL.",
   photo: "/tushar-portrait.webp",
-  photoFallback: "/tushar-portrait.png",
+  photoFallback: "/tushar-portrait.jpg",
   links: {
     github: "https://github.com/tusharsingh3",
     npm: "https://www.npmjs.com/~tushar89",
@@ -19,6 +19,7 @@ export const PROFILE = {
     virinchhi: "https://www.virinchhiarchitects.com/",
     daybrief: "https://daybrief.tushar-singh.com/?fields=science",
     relaybox: "https://relaybox.tushar-singh.com",
+    planner: "https://planner.tushar-singh.com",
   },
   pillars: [
     "Backend & Data",
@@ -27,20 +28,13 @@ export const PROFILE = {
   ],
 };
 
-export const STATS = [
-  { value: "6+", label: "Years experience" },
-  { value: "9", label: "Featured projects" },
-  { value: "3", label: "npm packages" },
-  { value: "1", label: "Chrome extension" },
-];
-
 export const ARCHITECTURE_LAYERS = [
   {
     id: "client",
     code: "01",
     name: "Client & Browser",
     subtitle: "Web apps & MV3 extensions",
-    tech: ["React.js", "TypeScript", "Vite", "Tailwind CSS", "Chrome MV3", "Canvas API"],
+    tech: ["React.js", "Next.js", "TypeScript", "Vite", "Tailwind CSS", "Chrome MV3"],
   },
   {
     id: "api",
@@ -73,6 +67,12 @@ export const PROJECTS = [
     link: PROFILE.links.coolr,
     note: "Deployed across 40+ markets",
     dot: "#a855f7",
+    caseStudy: {
+      challenge: "F&B retail teams needed sub-second analytical reporting across millions of cooler/freezer audit images captured globally.",
+      architecture: "React frontend consuming Node.js and .NET APIs backed by StarRocks OLAP and MSSQL transactional stores with strict sargable query tuning.",
+      tradeoffs: "Separated hot operational OLTP queries from high-cardinality analytical rollups to avoid lock contention during peak ingestion.",
+      impact: "Supports retail execution decisions across 40+ international markets.",
+    },
   },
   {
     id: 2,
@@ -80,7 +80,7 @@ export const PROJECTS = [
     title: "Volza",
     cat: "Trade Intelligence",
     group: "product",
-    year: "2025",
+    year: "2020–2023",
     featured: true,
     layers: ["client", "api", "data"],
     desc: "Global export-import trade intelligence platform with supplier discovery, shipment data, and market insights for businesses working with large-scale trade flows.",
@@ -88,6 +88,12 @@ export const PROJECTS = [
     link: PROFILE.links.volza,
     note: "Trade data across 203 countries",
     dot: "#38bdf8",
+    caseStudy: {
+      challenge: "Users needed fast multi-facet filtering and supplier discovery over billions of historical shipment records.",
+      architecture: "React UI querying Node.js REST APIs with Elasticsearch search indices synchronized against MSSQL.",
+      tradeoffs: "Balanced index denormalization cost against low-latency aggregation speed for complex buyer/supplier filters.",
+      impact: "Powered global export-import intelligence spanning 203 countries.",
+    },
   },
   {
     id: 3,
@@ -95,10 +101,10 @@ export const PROJECTS = [
     title: "AI Usage Tracker",
     cat: "Chrome Extension",
     group: "extension",
-    year: "2025",
+    year: "2025–2026",
     featured: false,
     layers: ["client", "data"],
-    desc: "Chrome MV3 extension that tracks AI tool usage directly from the browser toolbar. Built for Claude, ChatGPT, and Gemini with session tracking and usage analytics.",
+    desc: "Chrome MV3 extension that tracks AI tool usage directly from the browser toolbar. Built for Claude, ChatGPT, Codex, and GitHub Copilot with session tracking and usage analytics.",
     stack: ["Chrome MV3", "JavaScript", "Canvas API", "IndexedDB"],
     link: PROFILE.links.chromeExtension,
     note: "Published on the Chrome Web Store",
@@ -110,13 +116,14 @@ export const PROJECTS = [
     title: "nexlogger",
     cat: "npm Package",
     group: "npm",
-    year: "2025",
+    year: "2026",
     featured: false,
     layers: ["api"],
     desc: "Zero-dep Node.js logger with library-safe silent mode, Fastify adapter, AsyncLocalStorage correlation, timers, extendable redaction, and OpenTelemetry injection.",
     stack: ["Node.js", "TypeScript", "npm", "Open Source"],
     link: "https://www.npmjs.com/package/nexlogger",
     install: "npm i nexlogger",
+    npmPkg: "nexlogger",
     snippet: `import { createLogger, toFastifyLogger } from "nexlogger";
 
 const log = createLogger({ name: "api", redact: { preset: "fast", extra: ["signingSecret"] } });
@@ -131,13 +138,14 @@ done.info("query complete");`,
     title: "nexbase-ui",
     cat: "npm Package",
     group: "npm",
-    year: "2024",
+    year: "2026",
     featured: false,
     layers: ["client"],
     desc: "Zero-dependency React component library with accessible primitives, responsive charts, layered Tailwind-friendly CSS, and a server-backed DataGrid with auto-metadata.",
     stack: ["React.js", "TypeScript", "npm", "Open Source"],
     link: "https://www.npmjs.com/package/nexbase-ui",
     install: "npm i nexbase-ui",
+    npmPkg: "nexbase-ui",
     snippet: `import { DataGrid } from "nexbase-ui";
 
 <DataGrid endpoint="/api/orders" credentials="include" flags={{ autoMeta: true, export: "csv,json" }} />`,
@@ -150,13 +158,14 @@ done.info("query complete");`,
     title: "nexbase",
     cat: "npm Package",
     group: "npm",
-    year: "2024",
+    year: "2026",
     featured: false,
     layers: ["api", "data"],
     desc: "Declarative zero-dep CRUD framework for Fastify and Postgres with cursor/offset pagination, read-only joins, streaming CSV/JSON/XLSX exports, _meta introspection, and multi-tenancy.",
     stack: ["Node.js", "Fastify", "PostgreSQL", "npm"],
     link: "https://www.npmjs.com/package/nexbase",
     install: "npm i nexbase",
+    npmPkg: "nexbase",
     snippet: `import { nexbase } from "nexbase";
 
 app.register(nexbase({ resource: "orders", table: "orders", pool, columns, flags: { meta: true, export: "csv,json" } }), { prefix: "/api" });`,
@@ -192,6 +201,12 @@ app.register(nexbase({ resource: "orders", table: "orders", pool, columns, flags
     link: PROFILE.links.daybrief,
     note: "Live · 50 sources across 17 fields",
     dot: "#d97706",
+    caseStudy: {
+      challenge: "Keeping up with high-signal updates across AI, systems, and science without algorithmic feed noise or account fatigue.",
+      architecture: "Zero-login React SPA paired with scheduled feed ingestion, RSS/Atom normalization, Gemini API summarization, and Vercel serverless proxy.",
+      tradeoffs: "Stored reading state and bookmarks locally in the browser for instant zero-auth UX and low operational overhead.",
+      impact: "Aggregates 50 curated sources across 17 technical and science fields daily.",
+    },
   },
   {
     id: 9,
@@ -201,19 +216,53 @@ app.register(nexbase({ resource: "orders", table: "orders", pool, columns, flags
     group: "product",
     year: "2026",
     featured: true,
-    layers: ["client", "api"],
+    layers: ["client", "api", "data"],
     desc: "Webhook reliability and replay platform for Stripe, Shopify, GitHub, Clerk, Linear, and Slack. Captures raw payloads durably in PostgreSQL, verifies HMAC signatures, retries with backoff, and replays failed/DLQ events in one click.",
     stack: ["React.js", "TypeScript", "Fastify", "PostgreSQL", "Fly.io", "Vercel"],
     link: PROFILE.links.relaybox,
     note: "Live · US-East (Fly.io + Neon)",
     dot: "#6366f1",
+    caseStudy: {
+      challenge: "Third-party webhooks fail silently during deploys or transient outages, causing billing and state drift across SaaS backends.",
+      architecture: "Fastify ingest + durable Postgres queue + worker retry engine with HMAC verification, SSE live event streaming, and a React dashboard.",
+      tradeoffs: "Chose Postgres-backed durable queues over introducing Kafka/Redis early to keep deployment footprint simple and transactional.",
+      impact: "Enables one-click DLQ inspection, replay, and local CLI tunneling in production.",
+    },
   },
+  {
+    id: 10,
+    n: "10",
+    title: "2027 Personal OS (Planner)",
+    cat: "Personal OS / PWA",
+    group: "product",
+    year: "2026",
+    featured: false,
+    layers: ["client", "api", "data"],
+    desc: "Unified personal operating system combining daily planning, journal, habit tracking, fitness logs, and an engineering hub with Strava OAuth and GitHub API sync.",
+    stack: ["Next.js 16", "TypeScript", "Tailwind v4", "Drizzle ORM", "Neon Postgres", "Better Auth"],
+    link: PROFILE.links.planner,
+    note: "Live · Installable PWA",
+    dot: "#10b981",
+    caseStudy: {
+      challenge: "Fragmented notes, tasks, workouts, and coding logs made weekly reviews slow and inconsistent.",
+      architecture: "Next.js 16 App Router with Drizzle ORM on Neon Postgres, Better Auth sessions, Strava OAuth, and GitHub activity sync.",
+      tradeoffs: "Built as an installable PWA with offline-friendly navigation instead of maintaining separate native mobile apps.",
+      impact: "Centralizes daily execution, journaling, health, and engineering telemetry in one workspace.",
+    },
+  },
+];
+
+export const STATS = [
+  { value: "6+", label: "Years experience" },
+  { value: String(PROJECTS.length), label: "Featured projects" },
+  { value: String(PROJECTS.filter((p) => p.group === "npm").length), label: "npm packages" },
+  { value: String(PROJECTS.filter((p) => p.group === "extension").length), label: "Chrome extension" },
 ];
 
 export const STACK_GROUPS = [
   {
     label: "Frontend",
-    items: ["React.js", "TypeScript", "JavaScript", "Vite", "Tailwind CSS", "Framer Motion"],
+    items: ["React.js", "Next.js", "TypeScript", "JavaScript", "Vite", "Tailwind CSS"],
   },
   {
     label: "Backend",
@@ -258,6 +307,14 @@ export const TIMELINE = [
   },
   {
     period: "December 2026",
+    title: "2027 Personal OS (Planner)",
+    org: "Next.js 16 PWA",
+    desc: "Shipped a personal planner, daily journal, and engineering hub powered by Drizzle ORM, Neon Postgres, Better Auth, Strava OAuth, and GitHub API.",
+    tags: ["Next.js 16", "TypeScript", "Tailwind v4", "Drizzle ORM", "Neon Postgres"],
+    link: PROFILE.links.planner,
+  },
+  {
+    period: "December 2026",
     title: "RelayBox",
     org: "SaaS Platform",
     desc: "Built and launched a webhook reliability and replay SaaS with HMAC verification, exponential backoff retries, DLQ management, SSE live feed, RBAC, API keys, and CLI tunneling.",
@@ -289,10 +346,10 @@ export const TIMELINE = [
     link: PROFILE.links.npm,
   },
   {
-    period: "2025",
+    period: "2025–2026",
     title: "AI Usage Tracker",
     org: "Chrome Extension",
-    desc: "Shipped the AI Usage Tracker Chrome MV3 extension for tracking Claude, ChatGPT, and Gemini usage from the toolbar.",
+    desc: "Shipped the AI Usage Tracker Chrome MV3 extension for tracking Claude, ChatGPT, Codex, and GitHub Copilot usage from the toolbar.",
     tags: ["Chrome MV3", "JavaScript", "Canvas API", "IndexedDB"],
     link: PROFILE.links.chromeExtension,
   },

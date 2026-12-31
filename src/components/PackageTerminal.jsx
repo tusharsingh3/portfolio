@@ -1,26 +1,37 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Copy, Check, ArrowUpRight } from "lucide-react";
 import { PROJECTS } from "../data/profile";
 import { cn } from "../lib/utils";
+import { useCopyToClipboard } from "../lib/useCopyToClipboard";
 
 const PACKAGES = PROJECTS.filter((p) => p.group === "npm" && p.install);
 
 export default function PackageTerminal() {
   const [activeId, setActiveId] = useState(PACKAGES[0]?.id ?? null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy, reset } = useCopyToClipboard(1500);
+  const [npmDownloads, setNpmDownloads] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/stats")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.npm && typeof data.npm === "object") {
+          setNpmDownloads(data.npm);
+        }
+      })
+      .catch(() => {
+        // Fallback silently in local Vite dev or when offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const pkg = PACKAGES.find((p) => p.id === activeId) ?? PACKAGES[0];
   if (!pkg) return null;
 
-  const copyInstall = async () => {
-    try {
-      await navigator.clipboard.writeText(pkg.install);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const monthlyDownloads = pkg.npmPkg ? npmDownloads[pkg.npmPkg] : null;
 
   return (
     <div className="surface-card overflow-hidden flex flex-col h-full">
@@ -30,14 +41,15 @@ export default function PackageTerminal() {
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
         </div>
-        <div className="flex flex-wrap gap-1 font-mono-tech text-xs">
+        <div className="flex flex-wrap gap-1 font-mono-tech text-xs" role="group" aria-label="Select npm package">
           {PACKAGES.map((p) => (
             <button
               key={p.id}
               type="button"
+              aria-pressed={p.id === pkg.id}
               onClick={() => {
                 setActiveId(p.id);
-                setCopied(false);
+                reset();
               }}
               className={cn(
                 "px-2.5 py-1 rounded-md transition-colors",
@@ -58,12 +70,16 @@ export default function PackageTerminal() {
             <code className="text-accent truncate">$ {pkg.install}</code>
             <button
               type="button"
-              onClick={copyInstall}
+              onClick={() => copy(pkg.install)}
               className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground shrink-0"
               aria-label={`Copy ${pkg.install}`}
             >
-              {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-              <span>{copied ? "Copied" : "Copy"}</span>
+              {copied ? (
+                <Check size={13} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : (
+                <Copy size={13} aria-hidden="true" />
+              )}
+              <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>
           <pre className="whitespace-pre-wrap leading-relaxed text-foreground/90 p-3 rounded-lg bg-background/40 border border-border/60 overflow-x-auto">
@@ -72,11 +88,16 @@ export default function PackageTerminal() {
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
-          <span className="text-muted-foreground truncate">{pkg.desc.split(".")[0]}</span>
+          <span className="text-muted-foreground truncate">
+            {typeof monthlyDownloads === "number"
+              ? `${monthlyDownloads.toLocaleString()} downloads / mo`
+              : pkg.desc.split(".")[0]}
+          </span>
           <a
             href={pkg.link}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`Open ${pkg.title} on npm (opens in new tab)`}
             className="inline-flex items-center gap-1 text-accent hover:underline shrink-0"
           >
             npm <ArrowUpRight size={13} aria-hidden="true" />
