@@ -9,7 +9,11 @@ export default function InteractiveMesh({ theme }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
     let rafId = 0;
+    let running = false;
+    let isVisible = true;
     let width = 0;
     let height = 0;
     const pointer = { x: -9999, y: -9999 };
@@ -20,19 +24,34 @@ export default function InteractiveMesh({ theme }) {
       const parent = canvas.parentElement;
       if (!parent) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = parent.clientWidth;
-      height = parent.clientHeight;
+      const nextWidth = parent.clientWidth;
+      const nextHeight = parent.clientHeight;
+      if (nextWidth === 0 || nextHeight === 0) return;
+
+      const scaleX = width > 0 ? nextWidth / width : 1;
+      const scaleY = height > 0 ? nextHeight / height : 1;
+      width = nextWidth;
+      height = nextHeight;
+
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      nodes = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        r: 1.5 + Math.random() * 1.6,
-      }));
+      if (nodes.length === 0) {
+        nodes = Array.from({ length: count }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          r: 1.5 + Math.random() * 1.6,
+        }));
+      } else {
+        // Preserve existing particles on resize (prevents mobile URL-bar flicker)
+        for (let i = 0; i < nodes.length; i += 1) {
+          nodes[i].x = Math.min(Math.max(nodes[i].x * scaleX, 0), width);
+          nodes[i].y = Math.min(Math.max(nodes[i].y * scaleY, 0), height);
+        }
+      }
     };
 
     const onMove = (e) => {
@@ -51,6 +70,7 @@ export default function InteractiveMesh({ theme }) {
     const dotRgb = isDark ? "245, 158, 11" : "180, 83, 9";
 
     const tick = () => {
+      if (!running) return;
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < nodes.length; i += 1) {
@@ -58,16 +78,29 @@ export default function InteractiveMesh({ theme }) {
         n.x += n.vx;
         n.y += n.vy;
 
-        if (n.x < 0 || n.x > width) n.vx *= -1;
-        if (n.y < 0 || n.y > height) n.vy *= -1;
+        if (n.x <= 0) {
+          n.x = 0;
+          n.vx = Math.abs(n.vx);
+        } else if (n.x >= width) {
+          n.x = width;
+          n.vx = -Math.abs(n.vx);
+        }
+
+        if (n.y <= 0) {
+          n.y = 0;
+          n.vy = Math.abs(n.vy);
+        } else if (n.y >= height) {
+          n.y = height;
+          n.vy = -Math.abs(n.vy);
+        }
 
         // Subtle attraction toward pointer
         const dx = pointer.x - n.x;
         const dy = pointer.y - n.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 160 && dist > 1) {
-          n.x += (dx / dist) * 0.35;
-          n.y += (dy / dist) * 0.35;
+          n.x = Math.min(Math.max(n.x + (dx / dist) * 0.35, 0), width);
+          n.y = Math.min(Math.max(n.y + (dy / dist) * 0.35, 0), height);
           ctx.beginPath();
           ctx.moveTo(n.x, n.y);
           ctx.lineTo(pointer.x, pointer.y);
@@ -98,17 +131,52 @@ export default function InteractiveMesh({ theme }) {
       rafId = requestAnimationFrame(tick);
     };
 
+    const start = () => {
+      if (running || document.hidden || !isVisible) return;
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      running = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+
     resize();
-    tick();
+    start();
 
     const parent = canvas.parentElement;
+    let observer = null;
+    if (typeof IntersectionObserver !== "undefined" && parent) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries.some((entry) => entry.isIntersecting);
+          if (isVisible) start();
+          else stop();
+        },
+        { threshold: 0.01 }
+      );
+      observer.observe(parent);
+    }
+
     window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", onVisibility);
     parent?.addEventListener("mousemove", onMove);
     parent?.addEventListener("mouseleave", onLeave);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stop();
+      observer?.disconnect();
       window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", onVisibility);
       parent?.removeEventListener("mousemove", onMove);
       parent?.removeEventListener("mouseleave", onLeave);
     };

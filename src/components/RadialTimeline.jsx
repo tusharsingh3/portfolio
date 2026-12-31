@@ -4,7 +4,7 @@ import { TIMELINE } from "../data/profile";
 
 export default function RadialTimeline() {
   return (
-    <section id="experience" className="py-14 px-4 sm:px-6">
+    <section id="experience" className="py-14 px-4 sm:px-6 scroll-mt-20">
       <div className="max-w-6xl mx-auto space-y-8">
         <div>
           <div className="section-eyebrow">Experience</div>
@@ -20,7 +20,7 @@ export default function RadialTimeline() {
               initial={{ opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.35, delay: i * 0.05 }}
+              transition={{ duration: 0.35, delay: Math.min(i * 0.04, 0.24) }}
               className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-[160px_1fr_auto] gap-3 md:gap-6 items-start hover:bg-muted/30 transition-colors"
             >
               <div className="font-mono-tech text-xs text-accent pt-0.5">{item.period}</div>
@@ -49,6 +49,7 @@ export default function RadialTimeline() {
                 href={item.link}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`Open ${item.title} (opens in new tab)`}
                 className="inline-flex items-center gap-1 font-mono-tech text-xs text-muted-foreground hover:text-accent transition-colors shrink-0 md:pt-0.5"
               >
                 Open <ArrowUpRight size={13} aria-hidden="true" />

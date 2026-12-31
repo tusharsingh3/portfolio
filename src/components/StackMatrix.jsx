@@ -3,7 +3,7 @@ import PackageTerminal from "./PackageTerminal";
 
 export default function StackMatrix() {
   return (
-    <section id="stack" className="py-14 px-4 sm:px-6">
+    <section id="stack" className="py-14 px-4 sm:px-6 scroll-mt-20">
       <div className="max-w-6xl mx-auto space-y-6">
         <div>
           <div className="section-eyebrow">Stack &amp; Packages</div>

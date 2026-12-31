@@ -1,39 +1,236 @@
-/* global process */
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_REQUESTS = 5;
+const MAX_RATE_BUCKETS = 1000;
 const RATE_BUCKETS = new Map();
 
-function checkRateLimit(ip) {
-  const now = Date.now();
-  if (RATE_BUCKETS.size > 1000) {
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://tushar-singh.com",
+  "https://www.tushar-singh.com",
+];
+
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS_RE = /[\r\n\x00-\x1F\x7F]+/g;
+const STRICT_EMAIL_RE =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+export function sanitizeHeaderValue(str) {
+  return String(str).replace(CONTROL_CHARS_RE, " ").replace(/\s+/g, " ").trim();
+}
+
+export function isValidEmail(email) {
+  if (typeof email !== "string" || email.length > 200) return false;
+  if (CONTROL_CHARS_RE.test(email)) return false;
+  // Disallow mailto query/delimiter injection chars even though some are valid in quoted RFC local parts
+  if (/[?&=<>"',;\\]/.test(email)) return false;
+  if (email.includes("..")) return false;
+  return STRICT_EMAIL_RE.test(email);
+}
+
+export function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function getClientIp(req) {
+  const realIp = req.headers?.["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
+
+  const vercelFwd = req.headers?.["x-vercel-forwarded-for"];
+  if (typeof vercelFwd === "string" && vercelFwd.trim()) {
+    return vercelFwd.split(",")[0].trim();
+  }
+
+  const forwarded = req.headers?.["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+
+  return req.socket?.remoteAddress || "unknown";
+}
+
+export function isAllowedOrigin(req) {
+  const originHeader = req.headers?.origin;
+  const refererHeader = req.headers?.referer;
+  const rawOrigin =
+    typeof originHeader === "string" && originHeader.trim()
+      ? originHeader.trim()
+      : typeof refererHeader === "string" && refererHeader.trim()
+        ? (() => {
+            try {
+              return new URL(refererHeader).origin;
+            } catch {
+              return "";
+            }
+          })()
+        : "";
+
+  // Allow requests without Origin/Referer only in non-production environments (e.g. local CLI tests)
+  if (!rawOrigin) {
+    return process.env.NODE_ENV !== "production";
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(rawOrigin);
+  } catch {
+    return false;
+  }
+
+  const extraOrigins = (process.env.CONTACT_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const allowlist = new Set([...DEFAULT_ALLOWED_ORIGINS, ...extraOrigins]);
+  if (allowlist.has(parsed.origin)) return true;
+
+  // Allow Vercel preview deployments for this project
+  if (parsed.protocol === "https:" && /^portfolio-[a-z0-9-]+\.vercel\.app$/i.test(parsed.hostname)) {
+    return true;
+  }
+
+  // Allow local development origins
+  if (
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+    (parsed.protocol === "http:" || parsed.protocol === "https:")
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function checkInMemoryRateLimit(ip, now = Date.now()) {
+  // Prune expired entries first
+  if (RATE_BUCKETS.size >= MAX_RATE_BUCKETS) {
     for (const [k, entry] of RATE_BUCKETS.entries()) {
       if (now >= entry.resetAt) RATE_BUCKETS.delete(k);
     }
   }
+
   const existing = RATE_BUCKETS.get(ip);
   if (!existing || now >= existing.resetAt) {
+    // Hard cap: evict oldest inserted entry if still full
+    if (!existing && RATE_BUCKETS.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = RATE_BUCKETS.keys().next().value;
+      if (oldestKey !== undefined) RATE_BUCKETS.delete(oldestKey);
+    }
     RATE_BUCKETS.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
     return { allowed: true, retryAfterSec: 0 };
   }
+
   if (existing.count >= RATE_MAX_REQUESTS) {
-    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)) };
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
   }
+
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
 }
 
+export function resetRateLimitBuckets() {
+  RATE_BUCKETS.clear();
+}
+
+async function checkDistributedRateLimit(ip) {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return checkInMemoryRateLimit(ip);
+
+  try {
+    const key = `portfolio:contact:rl:${ip}`;
+    const res = await fetch(`${url.replace(/\/$/, "")}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["INCR", key],
+        ["PTTL", key],
+      ]),
+      signal: AbortSignal.timeout(3000),
+    });
+
+    if (!res.ok) return checkInMemoryRateLimit(ip);
+    const data = await res.json();
+    const count = Number(data?.[0]?.result ?? 0);
+    let pttl = Number(data?.[1]?.result ?? -1);
+
+    if (pttl < 0) {
+      await fetch(`${url.replace(/\/$/, "")}/pexpire/${encodeURIComponent(key)}/${RATE_WINDOW_MS}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(2000),
+      }).catch(() => {});
+      pttl = RATE_WINDOW_MS;
+    }
+
+    if (count > RATE_MAX_REQUESTS) {
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(pttl / 1000)) };
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  } catch (err) {
+    console.error("[contact] distributed rate limit fallback:", err?.message || err);
+    return checkInMemoryRateLimit(ip);
+  }
+}
+
+async function verifyTurnstile(token, ip) {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) return { ok: true, skipped: true };
+  if (!token || typeof token !== "string") return { ok: false, skipped: false };
+
+  try {
+    const form = new URLSearchParams();
+    form.set("secret", secret);
+    form.set("response", token);
+    if (ip && ip !== "unknown") form.set("remoteip", ip);
+
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return { ok: false, skipped: false };
+    const result = await res.json();
+    return { ok: Boolean(result?.success), skipped: false };
+  } catch (err) {
+    console.error("[contact] turnstile verification error:", err?.message || err);
+    return { ok: false, skipped: false };
+  }
+}
+
+export function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Method not allowed" });
+    return res.status(405).json({ error: "Method not allowed." });
   }
 
-  const forwarded = req.headers?.["x-forwarded-for"];
-  const clientIp =
-    (typeof forwarded === "string" ? forwarded.split(",")[0].trim() : null) ||
-    req.socket?.remoteAddress ||
-    "unknown";
-  const rate = checkRateLimit(clientIp);
+  const contentType = req.headers?.["content-type"] || "";
+  if (typeof contentType !== "string" || !contentType.toLowerCase().includes("application/json")) {
+    return res.status(415).json({ error: "Content-Type must be application/json." });
+  }
+
+  if (!isAllowedOrigin(req)) {
+    return res.status(403).json({ error: "Request origin is not permitted." });
+  }
+
+  const clientIp = getClientIp(req);
+  const rate = await checkDistributedRateLimit(clientIp);
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
     return res.status(429).json({
@@ -46,26 +243,41 @@ export default async function handler(req, res) {
     try {
       body = JSON.parse(body);
     } catch {
-      return res.status(400).json({ error: "Invalid JSON body" });
+      return res.status(400).json({ error: "Invalid JSON body." });
     }
   }
 
-  const { name = "", email = "", message = "", honey = "" } = body || {};
+  if (!isPlainObject(body)) {
+    return res.status(400).json({ error: "Request body must be a JSON object." });
+  }
+
+  const { name, email, message, honey = "", turnstileToken = "" } = body;
+
+  if (
+    typeof name !== "string" ||
+    typeof email !== "string" ||
+    typeof message !== "string" ||
+    typeof honey !== "string" ||
+    typeof turnstileToken !== "string"
+  ) {
+    return res.status(400).json({ error: "All fields must be strings." });
+  }
 
   // Silently accept honeypot bot submissions
-  if (honey) {
+  if (honey.trim().length > 0) {
     return res.status(200).json({ ok: true });
   }
 
-  const cleanName = String(name).trim();
-  const cleanEmail = String(email).trim();
-  const cleanMessage = String(message).trim();
+  const cleanName = sanitizeHeaderValue(name);
+  const cleanEmail = sanitizeHeaderValue(email);
+  // eslint-disable-next-line no-control-regex
+  const cleanMessage = message.replace(/\x00/g, "").trim();
 
   if (!cleanName || !cleanEmail || !cleanMessage) {
     return res.status(400).json({ error: "Name, email, and message are required." });
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+  if (!isValidEmail(cleanEmail)) {
     return res.status(400).json({ error: "Please enter a valid email address." });
   }
 
@@ -73,33 +285,32 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Input exceeds maximum allowed length." });
   }
 
+  const turnstile = await verifyTurnstile(turnstileToken, clientIp);
+  if (!turnstile.ok) {
+    return res.status(403).json({ error: "Verification failed. Please try again." });
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
+    console.error("[contact] missing email provider configuration");
     return res.status(503).json({
-      error: "Contact service is not configured yet (missing RESEND_API_KEY).",
+      error: "Contact service is temporarily unavailable.",
     });
   }
 
   const toEmail = process.env.CONTACT_TO_EMAIL || "ts1644941@gmail.com";
   const fromEmail = process.env.CONTACT_FROM_EMAIL || "Portfolio <onboarding@resend.dev>";
 
-  const esc = (str) =>
-    str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-
-  const safeName = esc(cleanName);
-  const safeEmail = esc(cleanEmail);
-  const safeMessage = esc(cleanMessage).replace(/\r?\n/g, "<br />");
+  const safeName = escapeHtml(cleanName);
+  const safeEmail = escapeHtml(cleanEmail);
+  const safeMessage = escapeHtml(cleanMessage).replace(/\r?\n/g, "<br />");
   const receivedAt = new Date().toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     dateStyle: "medium",
     timeStyle: "short",
   });
-  const replyHref = `mailto:${encodeURIComponent(cleanEmail)}?subject=${encodeURIComponent(
+  const encodedEmail = encodeURIComponent(cleanEmail);
+  const replyHref = `mailto:${encodedEmail}?subject=${encodeURIComponent(
     `Re: Portfolio enquiry from ${cleanName}`
   )}`;
 
@@ -127,11 +338,11 @@ export default async function handler(req, res) {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:13px;border-collapse:collapse;">
             <tr>
               <td style="padding:6px 0;color:#a1a1aa;width:88px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;">Email</td>
-              <td style="padding:6px 0;"><a href="mailto:${safeEmail}" style="color:#fbbf24;text-decoration:none;">${safeEmail}</a></td>
+              <td style="padding:6px 0;"><a href="mailto:${encodedEmail}" style="color:#fbbf24;text-decoration:none;">${safeEmail}</a></td>
             </tr>
             <tr>
               <td style="padding:6px 0;color:#a1a1aa;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;">Received</td>
-              <td style="padding:6px 0;color:#e4e4e7;">${esc(receivedAt)} IST</td>
+              <td style="padding:6px 0;color:#e4e4e7;">${escapeHtml(receivedAt)} IST</td>
             </tr>
             <tr>
               <td style="padding:6px 0;color:#a1a1aa;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;">Source</td>
@@ -182,17 +393,28 @@ export default async function handler(req, res) {
           cleanMessage,
         ].join("\n"),
       }),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
+      const errBody = await response.json().catch(() => ({}));
+      console.error("[contact] email provider error", {
+        status: response.status,
+        name: errBody?.name || "unknown",
+      });
       return res.status(502).json({
-        error: errData.message || "Email provider rejected the request.",
+        error: "Unable to deliver message right now. Please try again later.",
       });
     }
 
     return res.status(200).json({ ok: true });
-  } catch {
-    return res.status(502).json({ error: "Failed to reach email provider." });
+  } catch (err) {
+    console.error("[contact] email provider request failed", {
+      name: err?.name || "Error",
+      message: err?.message || "unknown",
+    });
+    return res.status(502).json({
+      error: "Unable to deliver message right now. Please try again later.",
+    });
   }
 }

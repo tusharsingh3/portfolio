@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, FileText } from "lucide-react";
 import { PROFILE, STATS } from "../data/profile";
+import { scrollToSection } from "../lib/scroll";
 import InteractiveMesh from "./InteractiveMesh";
 
 function formatIST() {
@@ -11,15 +12,20 @@ function formatIST() {
   });
 }
 
-export default function HeroBento({ theme }) {
+function ISTClock() {
   const [clock, setClock] = useState(formatIST);
-  const [imgSrc, setImgSrc] = useState(PROFILE.photo);
-  const heroRef = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => setClock(formatIST()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  return <span>{clock} IST</span>;
+}
+
+export default function HeroBento({ theme, onOpenResume }) {
+  const [imgSrc, setImgSrc] = useState(PROFILE.photo);
+  const heroRef = useRef(null);
 
   const handleMove = (e) => {
     const el = heroRef.current;
@@ -29,16 +35,12 @@ export default function HeroBento({ theme }) {
     el.style.setProperty("--my", `${e.clientY - rect.top}px`);
   };
 
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section
       id="home"
       ref={heroRef}
       onMouseMove={handleMove}
-      className="relative pt-24 pb-12 px-4 sm:px-6 overflow-hidden"
+      className="relative pt-24 pb-12 px-4 sm:px-6 overflow-hidden scroll-mt-20"
     >
       {/* Interactive Canvas Mesh */}
       <InteractiveMesh theme={theme} />
@@ -66,7 +68,7 @@ export default function HeroBento({ theme }) {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
               {PROFILE.location}
             </span>
-            <span>{clock} IST</span>
+            <ISTClock />
           </div>
 
           <div className="space-y-4">
@@ -93,11 +95,20 @@ export default function HeroBento({ theme }) {
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() => scrollTo("work")}
+              onClick={() => scrollToSection("work")}
               className="px-5 py-2.5 rounded-xl bg-accent text-accent-foreground text-xs sm:text-sm font-semibold hover:opacity-90 transition-opacity"
             >
               View Selected Work
             </button>
+            {onOpenResume && (
+              <button
+                type="button"
+                onClick={onOpenResume}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-muted/50 text-xs sm:text-sm font-medium hover:border-accent/40 transition-colors"
+              >
+                <FileText size={14} aria-hidden="true" /> Resume
+              </button>
+            )}
             <a
               href={PROFILE.links.github}
               target="_blank"
@@ -128,6 +139,10 @@ export default function HeroBento({ theme }) {
             <div className="relative aspect-[4/3] sm:aspect-square lg:aspect-[16/10] w-full rounded-xl overflow-hidden bg-muted">
               <img
                 src={imgSrc}
+                width={1024}
+                height={1536}
+                fetchPriority="high"
+                decoding="async"
                 alt="Portrait of Tushar Singh"
                 onError={() => {
                   if (imgSrc !== PROFILE.photoFallback) setImgSrc(PROFILE.photoFallback);

@@ -9,9 +9,10 @@
     --card: 0 0% 100%;
     --card-foreground: 240 10% 8%;
     --muted: 38 14% 92%;
-    --muted-foreground: 240 5% 38%;
-    --border: 240 6% 88%;
-    --accent: 32 95% 44%;
+    --muted-foreground: 240 5% 36%;
+    --border: 240 6% 85%;
+    /* WCAG 2.1 AA >= 4.9:1 on both #ffffff and #f9f7f2 */
+    --accent: 28 92% 34%;
     --accent-foreground: 0 0% 100%;
     --grid-dot: rgba(15, 23, 42, 0.075);
   }
@@ -22,7 +23,7 @@
     --card: 240 8% 8%;
     --card-foreground: 240 5% 96%;
     --muted: 240 7% 13%;
-    --muted-foreground: 240 5% 62%;
+    --muted-foreground: 240 5% 65%;
     --border: 240 6% 16%;
     --accent: 38 92% 52%;
     --accent-foreground: 240 10% 6%;
@@ -45,6 +46,14 @@
     background-size: 24px 24px;
     font-feature-settings: "rlig" 1, "calt" 1;
     overflow-x: hidden;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-background;
   }
 
   ::selection {
@@ -112,5 +121,27 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-resume {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    overflow: visible !important;
   }
 }
