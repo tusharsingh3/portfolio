@@ -2,6 +2,14 @@
 
 Personal engineering portfolio for **Tushar Singh** (Full-Stack Developer, 6+ years), built with React 19, Vite, Tailwind CSS, Framer Motion, and Vercel Serverless Functions.
 
+## What You Can Do (Visitor Features & Options)
+
+- **Explore Projects by Architecture Layer:** Filter projects across **Client, API, and Data** layers, and open any project card to read a structured case study drawer (with shareable `#project=<slug>` links).
+- **Try Live Interactive Demos:** Test live playgrounds right in the browser—previewing `nexlogger` output, an `AI Usage Tracker` toolbar simulation, and a sortable/filterable `DataGrid`.
+- **Navigate Fast with Command Palette (`⌘K` / `Ctrl+K`):** Jump to any section, open any project case study, toggle themes, or open the printable resume using keyboard shortcuts.
+- **Download or Print a One-Page Resume:** Open the built-in resume modal formatted for clean PDF export.
+- **Get in Touch:** Send a message directly from the contact form (protected with rate limiting and optional Turnstile verification).
+
 ## Features
 
 - **Interactive Hero & Mesh Canvas** — Pauseable `IntersectionObserver` + `visibilitychange` canvas mesh with `prefers-reduced-motion` support and isolated IST clock component.
