@@ -1,25 +1,10 @@
+import { getClientIp } from "./_lib/ip.js";
+export { getClientIp };
+
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_REQUESTS = 30;
 const MAX_RATE_BUCKETS = 1000;
 const RATE_BUCKETS = new Map();
-
-export function getClientIp(req) {
-  const realIp = req?.headers?.["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
-
-  const vercelFwd = req?.headers?.["x-vercel-forwarded-for"];
-  if (typeof vercelFwd === "string" && vercelFwd.trim()) {
-    return vercelFwd.split(",")[0].trim();
-  }
-
-  const forwarded = req?.headers?.["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-
-  return req?.socket?.remoteAddress || "unknown";
-}
 
 export function checkStatsRateLimit(ip, now = Date.now()) {
   if (RATE_BUCKETS.size >= MAX_RATE_BUCKETS) {
@@ -86,7 +71,8 @@ export async function fetchNpmDownloads(pkg) {
       `https://api.npmjs.org/downloads/point/last-month/${encodeURIComponent(pkg)}`
     );
     return typeof data?.downloads === "number" ? data.downloads : null;
-  } catch {
+  } catch (err) {
+    console.warn(`[stats] npm downloads fetch failed for ${pkg}:`, err?.message || err);
     return null;
   }
 }
@@ -99,7 +85,8 @@ export async function fetchRepoStars(repo) {
   try {
     const data = await fetchJsonWithTimeout(`https://api.github.com/repos/${repo}`, headers);
     return typeof data?.stargazers_count === "number" ? data.stargazers_count : null;
-  } catch {
+  } catch (err) {
+    console.warn(`[stats] GitHub stars fetch failed for ${repo}:`, err?.message || err);
     return null;
   }
 }
