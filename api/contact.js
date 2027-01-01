@@ -1,7 +1,12 @@
+import { getClientIp } from "./_lib/ip.js";
+export { getClientIp };
+
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_REQUESTS = 5;
 const MAX_RATE_BUCKETS = 1000;
 const RATE_BUCKETS = new Map();
+let warnedMissingUpstash = false;
+let warnedMissingTurnstile = false;
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://tushar-singh.com",
@@ -28,24 +33,6 @@ export function isValidEmail(email) {
 
 export function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-export function getClientIp(req) {
-  const realIp = req.headers?.["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
-
-  const vercelFwd = req.headers?.["x-vercel-forwarded-for"];
-  if (typeof vercelFwd === "string" && vercelFwd.trim()) {
-    return vercelFwd.split(",")[0].trim();
-  }
-
-  const forwarded = req.headers?.["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
-  }
-
-  return req.socket?.remoteAddress || "unknown";
 }
 
 export function isAllowedOrigin(req) {
@@ -134,39 +121,48 @@ export function resetRateLimitBuckets() {
   RATE_BUCKETS.clear();
 }
 
+const RATE_LIMIT_LUA = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+local ttl = redis.call('PTTL', KEYS[1])
+if ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {c, ttl}
+`.trim();
+
 async function checkDistributedRateLimit(ip) {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return checkInMemoryRateLimit(ip);
+  if (!url || !token) {
+    if (process.env.NODE_ENV === "production" && !warnedMissingUpstash) {
+      warnedMissingUpstash = true;
+      console.warn("[contact] UPSTASH_REDIS_REST_URL/TOKEN not configured; falling back to per-instance rate limiter");
+    }
+    return checkInMemoryRateLimit(ip);
+  }
 
   try {
     const key = `portfolio:contact:rl:${ip}`;
-    const res = await fetch(`${url.replace(/\/$/, "")}/pipeline`, {
+    const res = await fetch(`${url.replace(/\/$/, "")}/eval`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify([
-        ["INCR", key],
-        ["PTTL", key],
-      ]),
+      body: JSON.stringify([RATE_LIMIT_LUA, 1, key, String(RATE_WINDOW_MS)]),
       signal: AbortSignal.timeout(3000),
     });
 
-    if (!res.ok) return checkInMemoryRateLimit(ip);
-    const data = await res.json();
-    const count = Number(data?.[0]?.result ?? 0);
-    let pttl = Number(data?.[1]?.result ?? -1);
-
-    if (pttl < 0) {
-      await fetch(`${url.replace(/\/$/, "")}/pexpire/${encodeURIComponent(key)}/${RATE_WINDOW_MS}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(2000),
-      }).catch(() => {});
-      pttl = RATE_WINDOW_MS;
+    if (!res.ok) {
+      console.warn("[contact] distributed rate limit non-OK response:", res.status);
+      return checkInMemoryRateLimit(ip);
     }
+    const data = await res.json();
+    const pair = Array.isArray(data?.result) ? data.result : [0, RATE_WINDOW_MS];
+    const count = Number(pair[0] ?? 0);
+    const pttl = Number(pair[1] ?? RATE_WINDOW_MS);
 
     if (count > RATE_MAX_REQUESTS) {
       return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(pttl / 1000)) };
@@ -180,7 +176,13 @@ async function checkDistributedRateLimit(ip) {
 
 async function verifyTurnstile(token, ip) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return { ok: true, skipped: true };
+  if (!secret) {
+    if (process.env.NODE_ENV === "production" && !warnedMissingTurnstile) {
+      warnedMissingTurnstile = true;
+      console.warn("[contact] TURNSTILE_SECRET_KEY not configured; bot verification is disabled");
+    }
+    return { ok: true, skipped: true };
+  }
   if (!token || typeof token !== "string") return { ok: false, skipped: false };
 
   try {
@@ -371,50 +373,67 @@ export default async function handler(req, res) {
   </body>
 </html>`;
 
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [toEmail],
-        reply_to: cleanEmail,
-        subject: `Portfolio enquiry from ${cleanName}`,
-        html,
-        text: [
-          `Name: ${cleanName}`,
-          `Email: ${cleanEmail}`,
-          `Received: ${receivedAt} IST`,
-          "",
-          "Message:",
-          cleanMessage,
-        ].join("\n"),
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
+  const payload = JSON.stringify({
+    from: fromEmail,
+    to: [toEmail],
+    reply_to: cleanEmail,
+    subject: `Portfolio enquiry from ${cleanName}`,
+    html,
+    text: [
+      `Name: ${cleanName}`,
+      `Email: ${cleanEmail}`,
+      `Received: ${receivedAt} IST`,
+      "",
+      "Message:",
+      cleanMessage,
+    ].join("\n"),
+  });
 
-    if (!response.ok) {
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: payload,
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (response.ok) {
+        return res.status(200).json({ ok: true });
+      }
+
       const errBody = await response.json().catch(() => ({}));
       console.error("[contact] email provider error", {
+        attempt,
         status: response.status,
         name: errBody?.name || "unknown",
       });
+
+      if (response.status >= 500 && attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
+
+      return res.status(502).json({
+        error: "Unable to deliver message right now. Please try again later.",
+      });
+    } catch (err) {
+      console.error("[contact] email provider request failed", {
+        attempt,
+        name: err?.name || "Error",
+        message: err?.message || "unknown",
+      });
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        continue;
+      }
       return res.status(502).json({
         error: "Unable to deliver message right now. Please try again later.",
       });
     }
-
-    return res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error("[contact] email provider request failed", {
-      name: err?.name || "Error",
-      message: err?.message || "unknown",
-    });
-    return res.status(502).json({
-      error: "Unable to deliver message right now. Please try again later.",
-    });
   }
 }
