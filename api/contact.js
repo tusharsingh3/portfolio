@@ -1,9 +1,16 @@
+import { isIP } from "node:net";
 import { getClientIp } from "./_lib/ip.js";
 export { getClientIp };
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_REQUESTS = 5;
 const MAX_RATE_BUCKETS = 1000;
+const MAX_BODY_BYTES = 16 * 1024;
+const MAX_IP_LENGTH = 45;
+const MAX_NAME_LENGTH = 120;
+const MAX_EMAIL_LENGTH = 200;
+const MAX_MESSAGE_LENGTH = 5000;
+const MAX_TURNSTILE_TOKEN_LENGTH = 2048;
 const RATE_BUCKETS = new Map();
 let warnedMissingUpstash = false;
 let warnedMissingTurnstile = false;
@@ -52,8 +59,9 @@ export function isAllowedOrigin(req) {
         : "";
 
   // Allow requests without Origin/Referer only in non-production environments (e.g. local CLI tests)
+  const isProd = process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production";
   if (!rawOrigin) {
-    return process.env.NODE_ENV !== "production";
+    return !isProd;
   }
 
   let parsed;
@@ -71,17 +79,24 @@ export function isAllowedOrigin(req) {
   const allowlist = new Set([...DEFAULT_ALLOWED_ORIGINS, ...extraOrigins]);
   if (allowlist.has(parsed.origin)) return true;
 
-  // Allow Vercel preview deployments for this project
-  if (parsed.protocol === "https:" && /^portfolio-[a-z0-9-]+\.vercel\.app$/i.test(parsed.hostname)) {
+  // Allow the exact Vercel deployment URL if configured
+  const vercelUrl = process.env.VERCEL_URL?.trim().toLowerCase();
+  if (parsed.protocol === "https:" && vercelUrl && parsed.hostname.toLowerCase() === vercelUrl) {
     return true;
   }
 
-  // Allow local development origins
-  if (
-    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
-    (parsed.protocol === "http:" || parsed.protocol === "https:")
-  ) {
-    return true;
+  // Allow Vercel preview deployments and local development only outside production
+  if (process.env.VERCEL_ENV !== "production") {
+    if (parsed.protocol === "https:" && /^portfolio-[a-z0-9-]+\.vercel\.app$/i.test(parsed.hostname)) {
+      return true;
+    }
+
+    if (
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:")
+    ) {
+      return true;
+    }
   }
 
   return false;
@@ -177,6 +192,10 @@ async function checkDistributedRateLimit(ip) {
 async function verifyTurnstile(token, ip) {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) {
+    if (process.env.TURNSTILE_REQUIRED === "true") {
+      console.error("[contact] TURNSTILE_SECRET_KEY not configured while TURNSTILE_REQUIRED=true");
+      return { ok: false, skipped: false, unavailable: true };
+    }
     if (process.env.NODE_ENV === "production" && !warnedMissingTurnstile) {
       warnedMissingTurnstile = true;
       console.warn("[contact] TURNSTILE_SECRET_KEY not configured; bot verification is disabled");
@@ -227,11 +246,21 @@ export default async function handler(req, res) {
     return res.status(415).json({ error: "Content-Type must be application/json." });
   }
 
+  const rawContentLength = req.headers?.["content-length"];
+  if (rawContentLength !== undefined) {
+    const contentLength = Number(rawContentLength);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      return res.status(413).json({ error: "Request body is too large." });
+    }
+  }
+
   if (!isAllowedOrigin(req)) {
     return res.status(403).json({ error: "Request origin is not permitted." });
   }
 
-  const clientIp = getClientIp(req);
+  const rawIp = getClientIp(req);
+  const clientIp =
+    typeof rawIp === "string" && rawIp.length <= MAX_IP_LENGTH && isIP(rawIp) ? rawIp : "unknown";
   const rate = await checkDistributedRateLimit(clientIp);
   if (!rate.allowed) {
     res.setHeader("Retry-After", String(rate.retryAfterSec));
@@ -242,6 +271,9 @@ export default async function handler(req, res) {
 
   let body = req.body;
   if (typeof body === "string") {
+    if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) {
+      return res.status(413).json({ error: "Request body is too large." });
+    }
     try {
       body = JSON.parse(body);
     } catch {
@@ -251,6 +283,14 @@ export default async function handler(req, res) {
 
   if (!isPlainObject(body)) {
     return res.status(400).json({ error: "Request body must be a JSON object." });
+  }
+
+  try {
+    if (Buffer.byteLength(JSON.stringify(body), "utf8") > MAX_BODY_BYTES) {
+      return res.status(413).json({ error: "Request body is too large." });
+    }
+  } catch {
+    return res.status(400).json({ error: "Invalid JSON body." });
   }
 
   const { name, email, message, honey = "", turnstileToken = "" } = body;
@@ -270,6 +310,16 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
+  // Enforce raw field length limits before regex sanitization/validation
+  if (
+    name.length > MAX_NAME_LENGTH ||
+    email.length > MAX_EMAIL_LENGTH ||
+    message.length > MAX_MESSAGE_LENGTH ||
+    turnstileToken.length > MAX_TURNSTILE_TOKEN_LENGTH
+  ) {
+    return res.status(400).json({ error: "Input exceeds maximum allowed length." });
+  }
+
   const cleanName = sanitizeHeaderValue(name);
   const cleanEmail = sanitizeHeaderValue(email);
   // eslint-disable-next-line no-control-regex
@@ -283,11 +333,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Please enter a valid email address." });
   }
 
-  if (cleanName.length > 120 || cleanEmail.length > 200 || cleanMessage.length > 5000) {
-    return res.status(400).json({ error: "Input exceeds maximum allowed length." });
-  }
-
   const turnstile = await verifyTurnstile(turnstileToken, clientIp);
+  if (turnstile.unavailable) {
+    return res.status(503).json({ error: "Contact service is temporarily unavailable." });
+  }
   if (!turnstile.ok) {
     return res.status(403).json({ error: "Verification failed. Please try again." });
   }
