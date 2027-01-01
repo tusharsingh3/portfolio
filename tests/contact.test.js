@@ -65,7 +65,17 @@ describe("api/contact helpers", () => {
     expect(isPlainObject("str")).toBe(false);
   });
 
-  it("prefers x-real-ip and x-vercel-forwarded-for over x-forwarded-for", () => {
+  it("prefers x-vercel-forwarded-for over x-real-ip and x-forwarded-for", () => {
+    expect(
+      getClientIp({
+        headers: {
+          "x-vercel-forwarded-for": "198.51.100.9, 10.0.0.1",
+          "x-real-ip": "198.51.100.5",
+          "x-forwarded-for": "1.2.3.4",
+        },
+      })
+    ).toBe("198.51.100.9");
+
     expect(
       getClientIp({
         headers: {
@@ -74,15 +84,37 @@ describe("api/contact helpers", () => {
         },
       })
     ).toBe("198.51.100.5");
+  });
+
+  it("validates IP candidates with net.isIP and rejects invalid or oversized values", () => {
+    expect(
+      getClientIp({
+        headers: {
+          "x-vercel-forwarded-for": "not-an-ip",
+          "x-real-ip": "2001:db8::1",
+        },
+      })
+    ).toBe("2001:db8::1");
 
     expect(
       getClientIp({
         headers: {
-          "x-vercel-forwarded-for": "198.51.100.9, 10.0.0.1",
-          "x-forwarded-for": "1.2.3.4",
+          "x-vercel-forwarded-for": "1".repeat(60),
+          "x-real-ip": "spoofed:header:value",
+          "x-forwarded-for": "invalid, 203.0.113.42",
         },
       })
-    ).toBe("198.51.100.9");
+    ).toBe("203.0.113.42");
+
+    expect(
+      getClientIp({
+        headers: {
+          "x-vercel-forwarded-for": "invalid",
+          "x-real-ip": "also-invalid",
+        },
+        socket: { remoteAddress: "not-valid" },
+      })
+    ).toBe("unknown");
   });
 
   it("enforces Origin allowlist", () => {
@@ -90,6 +122,29 @@ describe("api/contact helpers", () => {
     expect(isAllowedOrigin({ headers: { origin: "https://portfolio-abc123.vercel.app" } })).toBe(true);
     expect(isAllowedOrigin({ headers: { origin: "http://localhost:5173" } })).toBe(true);
     expect(isAllowedOrigin({ headers: { origin: "https://evil.example.com" } })).toBe(false);
+  });
+
+  it("rejects localhost, missing origin, and arbitrary preview origins in Vercel production", () => {
+    const prevVercelEnv = process.env.VERCEL_ENV;
+    const prevVercelUrl = process.env.VERCEL_URL;
+    try {
+      process.env.VERCEL_ENV = "production";
+      delete process.env.VERCEL_URL;
+
+      expect(isAllowedOrigin({ headers: { origin: "https://tushar-singh.com" } })).toBe(true);
+      expect(isAllowedOrigin({ headers: { origin: "http://localhost:5173" } })).toBe(false);
+      expect(isAllowedOrigin({ headers: { origin: "http://127.0.0.1:3000" } })).toBe(false);
+      expect(isAllowedOrigin({ headers: { origin: "https://portfolio-abc123.vercel.app" } })).toBe(false);
+      expect(isAllowedOrigin({ headers: {} })).toBe(false);
+
+      process.env.VERCEL_URL = "portfolio-deploy123.vercel.app";
+      expect(isAllowedOrigin({ headers: { origin: "https://portfolio-deploy123.vercel.app" } })).toBe(true);
+    } finally {
+      if (prevVercelEnv === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = prevVercelEnv;
+      if (prevVercelUrl === undefined) delete process.env.VERCEL_URL;
+      else process.env.VERCEL_URL = prevVercelUrl;
+    }
   });
 
   it("rate limits after 5 requests in window", () => {
@@ -131,6 +186,42 @@ describe("api/contact handler", () => {
       res
     );
     expect(res.statusCode).toBe(415);
+  });
+
+  it("rejects oversized requests with 413 based on Content-Length or body size", async () => {
+    const resHeader = createMockRes();
+    await handler(
+      createPostReq(
+        { name: "Test", email: "test@example.com", message: "Hi" },
+        { "content-length": String(20 * 1024) }
+      ),
+      resHeader
+    );
+    expect(resHeader.statusCode).toBe(413);
+
+    const resString = createMockRes();
+    await handler(createPostReq("x".repeat(17 * 1024)), resString);
+    expect(resString.statusCode).toBe(413);
+
+    const resObject = createMockRes();
+    await handler(
+      createPostReq({ name: "Test", email: "test@example.com", message: "a".repeat(17 * 1024) }),
+      resObject
+    );
+    expect(resObject.statusCode).toBe(413);
+  });
+
+  it("returns 503 when TURNSTILE_REQUIRED=true and TURNSTILE_SECRET_KEY is missing", async () => {
+    process.env.TURNSTILE_REQUIRED = "true";
+    delete process.env.TURNSTILE_SECRET_KEY;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = createMockRes();
+    await handler(
+      createPostReq({ name: "Jane", email: "jane@example.com", message: "Hello" }),
+      res
+    );
+    expect(res.statusCode).toBe(503);
   });
 
   it("rejects disallowed Origin with 403", async () => {
